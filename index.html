@@ -775,7 +775,7 @@ btn("ℹ️ সাহায্য",()=>{
   c.append(el("h3","","সাহায্য"),el("p","","বন্ধু অ্যাড করতে চ্যাটের সার্চ ঘরে নাম লিখুন। ব্লক, সার্চ বা পিন করতে চ্যাট খুলে ওপরের ⋮ চাপুন।"),el("small","","সমস্যা হলে ইমেল করুন:"),link,x);
   m.append(c);document.body.append(m);
 });
-btn("🚪 লগআউট",async()=>{if(!confirm("লগআউট করবেন?"))return;leave();await firebase.auth().signOut();["name","photo","phone","answered","dur","read","star","pin"].forEach(k=>{try{localStorage.removeItem("wc-"+k)}catch(e){}});location.reload()});
+btn("🚪 লগআউট",async()=>{if(!confirm("লগআউট করবেন?"))return;leave();await fb.ref("push/"+me+"/"+get("dev")).remove().catch(()=>{});await firebase.auth().signOut();["name","photo","phone","answered","dur","read","star","pin"].forEach(k=>{try{localStorage.removeItem("wc-"+k)}catch(e){}});location.reload()});
 const old=settings;settings=()=>{old();box.hidden=!!manage;const t=$("theme");if(t)t.hidden=!!manage};
 look();
 })();
@@ -905,6 +905,34 @@ more.onclick=()=>{
     else{const g=k.slice(2),own=gm(k)?.owner===me;x.btn(own?"🗑 গ্রুপ ডিলিট করুন":"🚪 গ্রুপ ছাড়ুন",()=>{if(!confirm(own?"গ্রুপটি সবার জন্য ডিলিট করবেন?":"গ্রুপ ছেড়ে দেবেন?"))return;leave();fb.ref("groups/"+g+(own?"":"/members/"+me)).remove().catch(fail)})}
     if(!isG(k))x.btn(blocked[k]?"আনব্লক":"ব্লক",()=>toggle(k));
   }
+};
+})();
+</script>
+<script>
+// পুশ নোটিফিকেশন
+(()=>{
+const PUSH_URL="https://friends-push2.popinsikder122.workers.dev/"; // ← এখানে আপনার Worker-এর লিঙ্ক বসান
+const KEY="BJ0TwH08ACcqmwP3TeEZRDDY6jt-wZoa_vmRNXZnKNslQaUin7_6zN3yVHQH8j4RsKuNmpqoOzMzujOCBhjKzak";
+let dev=get("dev");if(!dev){dev=Math.random().toString(36).slice(2,12);put("dev",dev)}
+let done=false,busy=false;
+setInterval(async()=>{
+  if(done||busy||!started||window.Notification?.permission!=="granted"||!("PushManager" in window))return;
+  busy=true;
+  try{
+    const reg=await navigator.serviceWorker.ready;
+    const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(KEY.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))});
+    await fb.ref("push/"+me+"/"+dev).set(JSON.stringify(sub));done=true;
+  }catch(e){console.error(e)}
+  busy=false;
+},3000);
+const old=send;
+send=data=>{
+  const to=open,p=old(data);
+  if(PUSH_URL&&to&&to!=="world"&&!isG(to))p.then(async()=>{
+    const token=await firebase.auth().currentUser.getIdToken();
+    await fetch(PUSH_URL,{method:"POST",body:JSON.stringify({token,to,call:!!data.call,video:!!data.video,text:clean(data.text).slice(0,80)})});
+  }).catch(e=>console.error(e));
+  return p;
 };
 })();
 </script>

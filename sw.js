@@ -8,3 +8,11 @@ self.addEventListener("notificationclick",e=>{
     return open?open.focus():clients.openWindow(APP);
   }));
 });
+
+self.addEventListener("push",e=>{
+  const d=e.data.json();
+  e.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(list=>{
+    if(list.some(c=>c.visibilityState==="visible"))return;
+    return self.registration.showNotification(d.t,{body:d.b,tag:d.t,renotify:true,requireInteraction:d.call,vibrate:d.call?[500,300,500,300,500]:[200]});
+  }));
+});
