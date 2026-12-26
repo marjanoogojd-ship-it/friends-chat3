@@ -17,6 +17,7 @@ self.addEventListener("push",e=>{
   let d;try{d=e.data.json()}catch(x){return}
   e.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(list=>{
     if(list.some(c=>c.visibilityState==="visible"))return;
+    self.navigator.setAppBadge?.().catch(()=>{});
     return self.registration.getNotifications({tag:d.t}).then(old=>self.registration.showNotification(d.t,{body:d.b,icon:ICON,tag:d.t,renotify:d.call||!old.length,requireInteraction:d.call,vibrate:d.call?[500,300,500,300,500]:[200]}));
   }));
 });

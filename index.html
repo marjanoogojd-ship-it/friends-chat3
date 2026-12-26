@@ -374,8 +374,11 @@ const beat=()=>{const d={seen:Date.now()+skew},r=fb.ref("people/"+me);(full?r.up
 const tidy=n=>n.normalize("NFC").trim().replace(/\s+/g," ");
 async function claim(n){
   if(!n||/[.#$\[\]\/]/.test(n))throw{message:"নামে . # $ [ ] / ব্যবহার করা যাবে না।"};
-  const r=await fb.ref("usernames/"+n.toLowerCase()).transaction(v=>v===null||v===me?me:undefined);
-  if(!r.committed)throw{message:"এই নাম আগেই নেওয়া হয়েছে। অন্য নাম দিন।"};
+  const k=n.toLowerCase(),owner=(await fb.ref("usernames/"+k).once("value")).val();
+  if(owner&&owner!==me)throw{message:"এই নাম আগেই নেওয়া হয়েছে। অন্য নাম দিন।"};
+  const cur=(await fb.ref("nameOf/"+me).once("value")).val(),up={["usernames/"+k]:me,["nameOf/"+me]:k};
+  if(cur&&cur!==k)up["usernames/"+cur]=null;
+  await fb.ref().update(up);
 }
 const release=(a,b)=>{if(a&&a.toLowerCase()!==b.toLowerCase())fb.ref("usernames/"+a.toLowerCase()).remove().catch(()=>{})};
 let cur=null;
@@ -415,7 +418,7 @@ $("photo").onchange=async e=>{
   const f=e.target.files[0],k=open;e.target.value="";if(!f||!k)return;
   const moved=()=>open!==k&&(alert("চ্যাট বদলেছেন, তাই পাঠানো হয়নি।"),true);
   try{
-    if(/^image\/(jpeg|png|webp)$/.test(f.type)){const img=await shrink(f,1280);if(!moved())await send({text:"ছবি",img});return}
+    if(/^image\/(jpeg|png|webp)$/.test(f.type)){const img=await shrink(f,1024);if(!moved())await send({text:"ছবি",img});return}
     if(f.size>1048576)return alert("ফাইল ১ MB-এর বেশি। বড় ফাইল Google Drive-এ রেখে লিঙ্ক পাঠান।");
     const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
     if(!moved())await send({text:"ফাইল: "+f.name,name:f.name,file:"data:application/octet-stream;base64,"+data.split(",")[1]});
@@ -627,7 +630,7 @@ function sheet(k,m){
   for(const e of ["👍","❤️","😂","😮","😢","🙏"])add(row,e,()=>fb.ref(`${base(k)}/react/${m.id}/${me}`).set(react[m.id]?.[me]===e?null:e).catch(fail));
   card.append(row);
   add(card,"রিপ্লাই",()=>{reply={k,name:title(m.from===me?me:m.from),text:clean(m.text).slice(0,80)};if(m.from===me)reply.name=myName;$("rtext").textContent=reply.name+": "+reply.text;$("replybar").hidden=false;$("text").focus()});
-  if(m.from===me||(isG(k)&&gm(k)?.owner===me))add(card,"ডিলিট",()=>{if(confirm("মেসেজটি ডিলিট করবেন?"))fb.ref(msgPath(k,m.id)).remove().catch(fail)});
+  if(m.from===me||(isG(k)&&gm(k)?.owner===me)||(k==="world"&&window.isAdmin))add(card,"ডিলিট",()=>{if(confirm("মেসেজটি ডিলিট করবেন?"))fb.ref(msgPath(k,m.id)).remove().catch(fail)});
   box.onclick=e=>{if(e.target===box)box.remove()};box.append(card);document.body.append(box);
 }
 $("rx").onclick=cancel;
@@ -789,7 +792,7 @@ btn("ℹ️ সাহায্য",()=>{
   c.append(el("h3","","সাহায্য"),el("p","","বন্ধু অ্যাড করতে চ্যাটের সার্চ ঘরে নাম লিখুন। ব্লক, সার্চ বা পিন করতে চ্যাট খুলে ওপরের ⋮ চাপুন।"),el("small","","সমস্যা হলে ইমেল করুন:"),link,x);
   m.append(c);document.body.append(m);
 });
-btn("🚪 লগআউট",async()=>{if(!confirm("লগআউট করবেন?"))return;leave();await fb.ref("push/"+me+"/"+get("dev")).remove().catch(()=>{});await firebase.auth().signOut();["name","photo","phone","answered","dur","read","star","pin"].forEach(k=>{try{localStorage.removeItem("wc-"+k)}catch(e){}});location.reload()});
+btn("🚪 লগআউট",async()=>{if(!confirm("লগআউট করবেন?"))return;leave();await fb.ref("push/"+me+"/"+get("dev")).remove().catch(()=>{});for(const g of Object.keys(watched))await fb.ref(`gpush/${g}/${me}/${get("dev")}`).remove().catch(()=>{});await firebase.auth().signOut();["name","photo","phone","answered","dur","read","star","pin"].forEach(k=>{try{localStorage.removeItem("wc-"+k)}catch(e){}});location.reload()});
 const old=settings;settings=()=>{old();box.hidden=!!manage;const t=$("theme");if(t)t.hidden=!!manage};
 look();
 })();
@@ -936,7 +939,7 @@ more.onclick=()=>{
 <script>
 // পুশ নোটিফিকেশন
 (()=>{
-const PUSH_URL="https://friends-push2.popinsikder122.workers.dev/"; // ← এখানে আপনার Worker-এর লিঙ্ক বসান
+const PUSH_URL="https://friends-push3.popinsikder122.workers.dev/"; // ← এখানে আপনার Worker-এর লিঙ্ক বসান
 const KEY="BJ0TwH08ACcqmwP3TeEZRDDY6jt-wZoa_vmRNXZnKNslQaUin7_6zN3yVHQH8j4RsKuNmpqoOzMzujOCBhjKzak";
 let dev=get("dev");if(!dev){dev=Math.random().toString(36).slice(2,12);put("dev",dev)}
 let done=false,busy=false;
@@ -950,15 +953,21 @@ setInterval(async()=>{
   }catch(e){console.error(e)}
   busy=false;
 },3000);
-const old=send;
-send=data=>{
-  const to=open,p=old(data);
-  if(PUSH_URL&&to&&to!=="world"&&!isG(to))p.then(async()=>{
+let saved={};
+window.pushNote=async(to,data)=>{
+  if(!PUSH_URL||!to||to==="world")return;
+  try{
     const token=await firebase.auth().currentUser.getIdToken();
-    await fetch(PUSH_URL,{method:"POST",body:JSON.stringify({token,to,call:!!data.call,video:!!data.video,text:clean(data.text).slice(0,80)})});
-  }).catch(e=>console.error(e));
-  return p;
+    await fetch(PUSH_URL,{method:"POST",body:JSON.stringify({token,...(isG(to)?{group:to.slice(2)}:{to}),call:!!data.call,video:!!data.video,text:clean(data.text).slice(0,80)})});
+  }catch(e){console.error(e)}
 };
+setInterval(async()=>{
+  if(!done)return;
+  const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription();if(!sub)return;
+  for(const g of Object.keys(watched))if(!saved[g]){saved[g]=1;fb.ref(`gpush/${g}/${me}/${dev}`).set(JSON.stringify(sub)).catch(()=>delete saved[g])}
+},5000);
+const old=send;
+send=data=>{const to=open,p=old(data);p.then(()=>pushNote(to,data),()=>{});return p};
 })();
 </script>
 <style>#net{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;z-index:50;background:#dc2626;color:#fff;text-align:center;font-size:13px;padding:4px}#down{align-self:center;margin:4px;flex:none}</style>
@@ -1081,7 +1090,7 @@ async function send(k,i){
   try{
     await fb.ref().update({[`gifts/${id}`]:{from:me,to:k,e:i,coins:price,at:firebase.database.ServerValue.TIMESTAMP},
       [`wallet/${me}/coins`]:inc(-price),[`wallet/${me}/last`]:id,[`wallet/${k}/points`]:inc(price),[`wallet/${k}/got`]:id});
-    await fb.ref(dmPath(k)).push({from:me,at:Date.now()+skew,text:`🎁 সুপার ইমোজি ${emoji}`,gift:id});
+    await fb.ref(dmPath(k)).push({from:me,at:Date.now()+skew,text:`🎁 সুপার ইমোজি ${emoji}`,gift:id});window.pushNote?.(k,{text:`🎁 সুপার ইমোজি ${emoji}`});
   }catch(e){fail(e)}
 }
 const g=el("button","","🎁");g.id="giftbtn";g.type="button";g.setAttribute("aria-label","সুপার ইমোজি");
@@ -1118,5 +1127,75 @@ room=()=>{
 .wbal{padding:10px 0;text-align:center}
 #gate{overflow:auto}#ef,#gate>div{display:flex;flex-direction:column;gap:8px}#ef[hidden]{display:none}#ef input{padding:12px;font-size:16px;border-radius:10px;border:1px solid var(--line,#ccc);width:100%;box-sizing:border-box}#ef button,#vok,#vre{padding:10px;border-radius:10px}
 </style>
+<style>.m.big{font-size:40px;line-height:1.3}.m.big small,.m.big em{font-size:11px}.spd{margin:4px 6px;padding:2px 10px;border-radius:12px}</style>
+<script>
+// ভয়েস স্পিড, বড় ইমোজি, কলে স্ক্রিন জেগে থাকা, আইকন ব্যাজ মোছা
+(()=>{
+const only=/^(?:[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]|\s){1,12}$/u;
+const oldRoom=room;
+room=()=>{
+  oldRoom();if(!open)return;
+  const list=(chats[open]||[]).filter(m=>!blocked[m.from]),lines=$("msgs").querySelectorAll(".m");
+  list.forEach((m,i)=>{
+    const d=lines[i];if(!d)return;
+    if(!m.img&&!m.aud&&!m.file&&!m.gift&&only.test(m.text||""))d.classList.add("big");
+    const a=d.querySelector("audio");
+    if(a&&!d.querySelector(".spd")){
+      const b=el("button","spd",a.playbackRate+"x");b.type="button";
+      b.onclick=e=>{e.stopPropagation();const r=a.playbackRate===1?1.5:a.playbackRate===1.5?2:1;a.playbackRate=a.defaultPlaybackRate=r;b.textContent=r+"x"};
+      a.after(b);
+    }
+  });
+};
+let lock=null,asking=false;
+setInterval(async()=>{
+  if(!document.hidden)navigator.clearAppBadge?.().catch(()=>{});
+  if(call&&!asking&&!document.hidden&&(!lock||lock.released)&&navigator.wakeLock){asking=true;try{lock=await navigator.wakeLock.request("screen")}catch(e){}asking=false}
+  else if(!call&&lock){lock.release().catch(()=>{});lock=null}
+},2000);
+})();
+</script>
+<script>
+// লেখার সাইজ আর চ্যাট সেভ
+(()=>{
+const sizes=[["ছোট",.9],["স্বাভাবিক",1],["বড়",1.2]];
+const apply=()=>$("msgs").style.zoom=get("fs")||1;apply();
+const l=el("label","","লেখার সাইজ"),sel=el("select");
+sizes.forEach(([n,v])=>{const o=el("option","",n);o.value=v;sel.append(o)});
+sel.value=get("fs")||1;sel.onchange=()=>{put("fs",sel.value);apply()};l.append(sel);$("opts")?.append(l);
+const btn=$("more"),old=btn?.onclick;
+if(old)btn.onclick=e=>{
+  old.call(btn,e);
+  const k=open,card=[...document.querySelectorAll(".prof .card, .sheet .card")].at(-1);if(!card)return;
+  const b=el("button","","💾 চ্যাট সেভ করুন");b.type="button";
+  b.onclick=()=>{
+    card.parentElement.remove();
+    const text=(chats[k]||[]).filter(m=>!blocked[m.from]).map(m=>`[${new Date(m.at).toLocaleString("bn-BD")}] ${m.from===me?myName:title(m.from)}: ${m.text}`).join("\n");
+    const a=el("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/plain"}));a.download="chat.txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  };
+  card.append(b);
+};
+})();
+</script>
+<script>
+// অ্যাডমিন যাচাই ও অ্যাকাউন্ট ডিলিট
+(()=>{
+const t=setInterval(()=>{if(!started||!me)return;clearInterval(t);fb.ref("admins/"+me).on("value",v=>window.isAdmin=v.val()===true,()=>{})},1000);
+const b=el("button","act","🗑 অ্যাকাউন্ট ডিলিট");b.type="button";$("opts")?.append(b);
+b.onclick=async()=>{
+  if(!confirm("অ্যাকাউন্ট স্থায়ীভাবে ডিলিট হবে। কয়েনও হারাবেন। চালিয়ে যাবেন?"))return;
+  const pw=prompt("নিশ্চিত করতে আপনার পাসওয়ার্ড দিন");if(!pw)return;
+  const u=firebase.auth().currentUser;
+  try{await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,pw))}catch(e){return alert("পাসওয়ার্ড মেলেনি।")}
+  const del=p=>fb.ref(p).remove().catch(()=>{});
+  const name=(await fb.ref("nameOf/"+me).once("value")).val();
+  for(const f of Object.keys(friends)){await del(`friends/${f}/${me}`);await del(`friends/${me}/${f}`)}
+  for(const g of Object.keys(watched)){await del(`gpush/${g}/${me}`);await del(gm("g:"+g)?.owner===me?"groups/"+g:`groups/${g}/members/${me}`)}
+  if(name)await del("usernames/"+name);
+  for(const p of ["nameOf/","push/","sent/","blocked/","people/"])await del(p+me);
+  try{await u.delete();localStorage.clear();location.reload()}catch(e){fail(e)}
+};
+})();
+</script>
 </body>
 </html>
