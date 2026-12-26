@@ -194,7 +194,7 @@ function home(){
   const hit=id=>title(id).toLowerCase().includes(q);
   const last=id=>{if(blocked[id])return "ব্লক করা";const m=(chats[id]||[]).filter(m=>!blocked[m.from]).at(-1);return m?clean(m.text):"মেসেজ শুরু করুন"};
   Object.keys(reqs).filter(id=>!friends[id]&&!blocked[id]).forEach(id=>out.push(row(id,"ফ্রেন্ড রিকোয়েস্ট পাঠিয়েছে",[
-    ["Accept",()=>fb.ref().update({[`friends/${me}/${id}`]:true,[`friends/${id}/${me}`]:true,[`requests/${me}/${id}`]:null})],
+    ["Accept",()=>fb.ref().update({[`friends/${me}/${id}`]:true,[`friends/${id}/${me}`]:true,[`requests/${me}/${id}`]:null}).then(()=>fb.ref(`requests/${id}/${me}`).remove().catch(()=>{}))],
     ["বাতিল",()=>fb.ref(`requests/${me}/${id}`).remove()]])));
   const add=el("button","act","+ নতুন গ্রুপ");add.onclick=()=>{const n=(prompt("গ্রুপের নাম")||"").trim().slice(0,30);if(n)fb.ref("groups/"+newId()).set({name:n,owner:me,members:{[me]:true}}).catch(fail)};if(tab==="g"||q)out.push(add);
   (q?["world",...myGroups(),...Object.keys(friends)]:tab==="g"?myGroups():["world",...Object.keys(friends)]).filter(hit).forEach(id=>out.push(row(id,last(id),[],true)));
@@ -254,7 +254,7 @@ function send(data){
 const watched={};
 function syncGroups(){
   const want=Object.keys(groups).filter(g=>groups[g].members?.[me]);
-  want.filter(g=>!watched[g]).forEach(g=>{watched[g]=1;fb.ref("gmsg/"+g).orderByChild("at").limitToLast(100).on("value",s=>{chats["g:"+g]=Object.entries(s.val()||{}).map(([id,m])=>({...m,id})).sort((a,b)=>a.at-b.at);ring("g:"+g);draw()},()=>delete watched[g])});
+  want.filter(g=>!watched[g]).forEach(g=>{watched[g]=1;fb.ref("gmsg/"+g).orderByChild("at").limitToLast(50).on("value",s=>{chats["g:"+g]=Object.entries(s.val()||{}).map(([id,m])=>({...m,id})).sort((a,b)=>a.at-b.at);ring("g:"+g);draw()},()=>delete watched[g])});
   Object.keys(watched).filter(g=>!want.includes(g)).forEach(g=>{delete watched[g];fb.ref("gmsg/"+g).off();delete chats["g:"+g]});
   if(isG(open)&&!want.includes(open.slice(2))){open=null;show("home")}
 }
@@ -264,9 +264,9 @@ function ring(k){
   if(!m||call||m.from===me||blocked[m.from]||rung[m.at]||Date.now()+skew-m.at>60000)return;
   rung[m.at]=1;$("rname").textContent=title(m.from)+(isG(k)?" গ্রুপ কল":" কল")+" দিচ্ছে";$("ring").hidden=false;
   const peers=fb.ref((isG(k)?"calls/group/"+k.slice(2):"calls/dm/"+[me,k].sort().join("/"))+"/peers");let watcher;
-  const stop=()=>{$("ring").hidden=true;clearInterval(t);clearTimeout(end);peers.off("value",watcher)};
-  const buzz=()=>{if(get("vib")!=="off")navigator.vibrate?.([500,300,500]);if(get("snd")!=="off")try{const a=new AudioContext(),o=a.createOscillator();o.frequency.value=660;o.connect(a.destination);o.start();o.stop(a.currentTime+.6);o.onended=()=>a.close()}catch(e){}};
-  buzz();const t=setInterval(buzz,2000),end=setTimeout(stop,45000);
+  const stop=()=>{$("ring").hidden=true;tone.stop();clearTimeout(end);peers.off("value",watcher)};
+  tone.start();$("ring").querySelector(".who").replaceChildren(av(m.from));
+  const end=setTimeout(stop,45000);
   watcher=peers.on("value",s=>{if(!s.exists())stop()},()=>{});
   $("rname").textContent+=m.video?" (ভিডিও)":" (অডিও)";
   $("yes").onclick=()=>{stop();wantVideo=!!m.video;join(k)};$("no").onclick=()=>{stop();if(!isG(k))fb.ref("calls/dm/"+[me,k].sort().join("/")+"/sig/"+m.from).push({from:me,type:"no",sdp:""}).catch(()=>{})};
@@ -279,7 +279,7 @@ async function verifiedUser(){
   if(user&&user.emailVerified){await user.getIdToken();return user}
   return new Promise(done=>{
     const box=el("div");box.id="gate";
-    box.innerHTML='<div><h2>Friends Chat</h2><button id="vsend">Google দিয়ে লগইন করুন</button><p id="vmsg"></p></div>';
+    box.innerHTML='<div><h2>Friends Chat</h2><button id="vsend"><img src="data:image/jpeg;base64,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" alt="" width="22" height="22">Google দিয়ে লগইন করুন</button><p id="vmsg"></p></div>';
     document.body.append(box);
     box.querySelector("#vsend").onclick=async()=>{
       try{
@@ -385,7 +385,7 @@ function enter(){
   listen(fb.ref("blocked/"+me),v=>blocked=v);
   listen(fb.ref("sent/"+me),v=>sent=v);
   listen(fb.ref("friends/"+me),v=>{Object.keys(v).filter(id=>!friends[id]).forEach(id=>msgs(dmPath(id),id,50));friends=v;if(open&&open!=="world"&&!isG(open)&&!v[open]){open=null;show("home")}});
-  msgs("world","world",100);
+  msgs("world","world",40);
   listen(fb.ref("groups"),v=>{groups=v;syncGroups()});
   setInterval(()=>{if(!document.hidden)beat();draw()},30000);
 }
@@ -461,7 +461,7 @@ $("sf").onsubmit=async e=>{e.preventDefault();const text=$("text").value.trim();
     me=(await verifiedUser()).uid;fb=firebase.database();fb.ref(".info/serverTimeOffset").on("value",v=>skew=v.val()||0);
     $("status").textContent="";
     const p=(await fb.ref("people/"+me).once("value")).val();
-    if(p&&(!myName||!myPhoto)){myName=p.name;myPhoto=p.photo;put("name",myName);put("photo",myPhoto);$("name").value=myName;preview()}
+    if(p?.name){myName=p.name;myPhoto=p.photo||myPhoto;put("name",myName);put("photo",myPhoto);$("name").value=myName;preview()}
     if(myName&&myPhoto){try{await claim(tidy(myName));myName=tidy(myName);enter()}catch(x){show("login");alert(x.message||x.code)}}else show("login");
   }catch(x){$("status").textContent="সংযোগ হয়নি: "+(x.code||x.message)}
 })();
@@ -484,7 +484,8 @@ function paint(){
   $("cname").textContent=title(who);
   $("cstat").textContent=since?String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0"):"কল হচ্ছে…";
   if(!$("cface").firstChild)$("cface").append(av(who));
-  $("cface").hidden=others.length?others.some(has):vids.some(has);
+  $("cface").hidden=others.length?others.some(has):!!since&&vids.some(has);
+  $("callui").classList.toggle("dialing",!since);
   for(const [id,kind] of [["mic","audio"],["cam","video"]]){const t=call.stream.getTracks().find(t=>t.kind===kind);$(id).classList.toggle("off",!t||!t.enabled)}
   $("flip").hidden=!call.stream.getVideoTracks().length;
 }
@@ -629,17 +630,18 @@ $("text").addEventListener("input",()=>{if(open&&Date.now()-typed>2000){typed=Da
 const since=Date.now(),done={};
 navigator.serviceWorker?.register("sw.js").catch(none);
 addEventListener("click",()=>{if(window.Notification&&Notification.permission==="default")Notification.requestPermission()},{once:true});
-async function notify(t,body){
+async function notify(t,body,k){
   if(!window.Notification||Notification.permission!=="granted")return;
-  try{const r=await navigator.serviceWorker?.getRegistration();if(r)await r.showNotification(t,{body,tag:t,renotify:true});else new Notification(t,{body})}catch(e){}
+  try{const r=await navigator.serviceWorker?.getRegistration();if(r)await r.showNotification(t,{body,tag:t,renotify:!(await r.getNotifications({tag:t})).length,data:{k}});else new Notification(t,{body})}catch(e){}
 }
 const oldRing=ring;
 ring=k=>{
   oldRing(k);
   const m=(chats[k]||[]).at(-1);
   if(!m||done[m.id]||m.from===me||blocked[m.from]||!document.hidden||m.at<since+skew)return;
-  done[m.id]=1;notify(title(k),m.call?"কল আসছে":clean(m.text).slice(0,80));
+  done[m.id]=1;notify(title(k),m.call?"কল আসছে":clean(m.text).slice(0,80),k);
 };
+navigator.serviceWorker?.addEventListener("message",e=>{const k=e.data?.open;if(k&&started)step({v:"room",open:k})});
 
 // ফোনে ইনস্টল
 const icon=n=>{const c=document.createElement("canvas");c.width=c.height=n;const g=c.getContext("2d");g.fillStyle="#0f766e";g.fillRect(0,0,n,n);g.fillStyle="#fff";g.font=`bold ${n*.4}px sans-serif`;g.textAlign="center";g.textBaseline="middle";g.fillText("FC",n/2,n/2);return c.toDataURL()};
@@ -786,7 +788,7 @@ look();
 .prof .ch .row{flex-wrap:nowrap;cursor:pointer}
 .prof .ch .act{flex:none;border:0}
 </style>
-<style>.subs{display:block;font-weight:600;color:var(--pri2)}#face{cursor:pointer}</style>
+<style>.subbtn{background:var(--pri);color:#fff;border-radius:12px;padding:6px 10px;font-size:13px;margin-left:auto}.subs{display:block;font-weight:600;color:var(--pri2)}#face{cursor:pointer}</style>
 <script>
 // সাবস্ক্রাইবার
 (()=>{
@@ -813,6 +815,17 @@ window.viewProfile=id=>{
 const oldRow=row;
 row=(id,...a)=>{const r=oldRow(id,...a);if(id!=="world"&&!isG(id))r.querySelector(".av").onclick=e=>{e.stopPropagation();window.viewProfile(id)};return r};
 $("face").onclick=()=>window.viewProfile(open);
+const subHome=home;
+home=()=>{
+  subHome();if(tab==="l")return;
+  $("chats").querySelectorAll(".row").forEach(r=>{
+    const id=r.dataset.id;if(!id||id===me||id==="world"||isG(id)||r.querySelector("[data-sub]"))return;
+    const x=el("button","subbtn");x.type="button";x.dataset.sub=id;
+    x.onclick=async e=>{e.stopPropagation();x.disabled=true;try{await fb.ref("subs/"+id+"/"+me).set(subs[id]?.[me]?null:true)}catch(err){fail(err)}x.disabled=false};
+    r.append(x);
+  });
+  refresh();
+};
 const t=setInterval(()=>{
   if(!fb||!firebase.auth().currentUser?.emailVerified)return;
   clearInterval(t);
@@ -901,7 +914,7 @@ more.onclick=()=>{
   x.btn("⭐ স্টার করা মেসেজ",()=>{const y=panel("স্টার করা মেসেজ");if(!stars.length)y.card.append(el("div","note","এখনো কিছু নেই।"));stars.forEach(m=>y.card.append(el("div","note",m.who+": "+m.text)))});
   if(k!=="world"){
     x.btn("📞 অডিও কল",()=>$("call").click());x.btn("🎥 ভিডিও কল",()=>$("vcall").click());
-    if(!isG(k))x.btn("❌ আনফ্রেন্ড",()=>{if(!confirm(title(k)+" কে আনফ্রেন্ড করবেন?"))return;leave();fb.ref(dmPath(k)).off();delete chats[k];fb.ref().update({[`friends/${me}/${k}`]:null,[`friends/${k}/${me}`]:null}).then(()=>history.back(),fail)});
+    if(!isG(k))x.btn("❌ আনফ্রেন্ড",()=>{if(!confirm(title(k)+" কে আনফ্রেন্ড করবেন?"))return;leave();fb.ref(dmPath(k)).off();delete chats[k];fb.ref().update({[`friends/${me}/${k}`]:null,[`friends/${k}/${me}`]:null}).then(()=>{for(const p of [`requests/${me}/${k}`,`requests/${k}/${me}`])fb.ref(p).remove().catch(()=>{});history.back()},fail)});
     else{const g=k.slice(2),own=gm(k)?.owner===me;x.btn(own?"🗑 গ্রুপ ডিলিট করুন":"🚪 গ্রুপ ছাড়ুন",()=>{if(!confirm(own?"গ্রুপটি সবার জন্য ডিলিট করবেন?":"গ্রুপ ছেড়ে দেবেন?"))return;leave();fb.ref("groups/"+g+(own?"":"/members/"+me)).remove().catch(fail)})}
     if(!isG(k))x.btn(blocked[k]?"আনব্লক":"ব্লক",()=>toggle(k));
   }
@@ -933,6 +946,147 @@ send=data=>{
     await fetch(PUSH_URL,{method:"POST",body:JSON.stringify({token,to,call:!!data.call,video:!!data.video,text:clean(data.text).slice(0,80)})});
   }).catch(e=>console.error(e));
   return p;
+};
+})();
+</script>
+<style>#net{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;z-index:50;background:#dc2626;color:#fff;text-align:center;font-size:13px;padding:4px}#down{align-self:center;margin:4px;flex:none}</style>
+<script>
+// ড্রাফট, কপি, নিচে যাওয়া, মিউট, অফলাইন সতর্কতা
+(()=>{
+const drafts={},oldGo=go;
+go=st=>{const from=open;if(from)drafts[from]=$("text").value;oldGo(st);if(open&&open!==from)$("text").value=drafts[open]||""};
+
+const box=$("msgs"),down=el("button","act","↓ নিচে যান");down.id="down";down.type="button";down.hidden=true;box.after(down);
+box.addEventListener("scroll",()=>down.hidden=box.scrollHeight-box.scrollTop-box.clientHeight<200);
+down.onclick=()=>{stick=true;bottom();down.hidden=true};
+
+box.addEventListener("click",e=>{if(e.target.closest("a:not(.file)"))e.stopPropagation()},true);
+box.addEventListener("click",e=>{
+  const d=e.target.closest(".m"),card=document.querySelector(".sheet .card");if(!d||!card)return;
+  const c=d.cloneNode(true);c.querySelectorAll("em,small,.quote,.reacts,audio,img,.file").forEach(x=>x.remove());
+  const text=c.textContent;if(!text)return;
+  const b=el("button","","📋 লেখা কপি করুন");
+  b.onclick=()=>{card.parentElement.remove();navigator.clipboard.writeText(text).catch(()=>alert("কপি করা যায়নি।"))};
+  card.append(b);
+});
+
+let muted={};try{muted=JSON.parse(get("mute"))||{}}catch(e){}
+$("more").addEventListener("click",()=>{
+  const k=open,card=document.querySelector(".sheet .card");if(!card)return;
+  const b=el("button","",muted[k]?"🔔 নোটিফিকেশন আনমিউট করুন":"🔕 নোটিফিকেশন মিউট করুন");
+  b.onclick=()=>{muted[k]=!muted[k];put("mute",JSON.stringify(muted));card.parentElement.remove()};
+  card.append(b);
+});
+const oldRing=ring;
+ring=k=>{if(muted[k]&&!(chats[k]||[]).at(-1)?.call)return;oldRing(k)};
+
+const net=el("div","","ইন্টারনেট সংযোগ নেই…");net.id="net";net.hidden=true;document.body.append(net);
+let was=false;
+const t=setInterval(()=>{if(!fb)return;clearInterval(t);fb.ref(".info/connected").on("value",v=>{if(v.val())was=true;net.hidden=!was||!!v.val()})},1000);
+})();
+</script>
+<style>
+#gate #vsend{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #747775}
+@keyframes wave{0%{box-shadow:0 0 0 0 #4ade8099,0 0 0 0 #4ade8066}70%{box-shadow:0 0 0 34px #4ade8000,0 0 0 18px #4ade8033}100%{box-shadow:0 0 0 0 #4ade8000,0 0 0 40px #4ade8000}}
+@keyframes hop{0%,60%,100%{transform:none}70%{transform:translateY(-12px) rotate(-8deg)}80%{transform:translateY(0) rotate(8deg)}90%{transform:translateY(-6px)}}
+#ring{gap:40px;background:radial-gradient(circle at 50% 30%,#14534c,#06100f 75%)}
+#ring .who{animation:none}#ring .who .av{width:136px;height:136px;border-radius:50%;font-size:54px;animation:wave 1.8s ease-out infinite}
+#ring #yes{animation:hop 1.4s infinite}
+#callui.dialing #cface{z-index:2}#callui.dialing #cface .av{animation:wave 1.8s ease-out infinite}
+#callui.dialing #cstat{animation:blink 1.2s ease-in-out infinite alternate}@keyframes blink{to{opacity:.3}}
+@media(prefers-reduced-motion:reduce){#ring *,#callui *{animation:none!important}}
+</style>
+<script>
+// রিংটোন ও ভাইব্রেশন
+const tone=(()=>{
+const tunes={"ডিফল্ট":[784,988,1175,988,784,988,1175,0],"ক্লাসিক":[440,480,440,480,0,440,480,440],"ঘণ্টা":[1047,0,784,0,1047,0,0,0]};
+let ac,timer,node,run=0;
+const ctx=()=>{ac=ac||new AudioContext();if(ac.state==="suspended")ac.resume();return ac};
+addEventListener("pointerdown",()=>{try{ctx()}catch(e){}},{capture:true});
+const stop=()=>{run++;clearInterval(timer);try{node?.stop()}catch(e){}node=null;navigator.vibrate?.(0)};
+async function start(){
+  stop();const id=run,pick=get("tone")||"ডিফল্ট",sound=get("snd")!=="off";
+  const buzz=()=>{if(get("vib")!=="off")navigator.vibrate?.([600,300,600])};
+  let buf=null;
+  if(sound&&pick==="custom")try{buf=await ctx().decodeAudioData(Uint8Array.from(atob(get("tonefile").split(",")[1]),c=>c.charCodeAt(0)).buffer)}catch(e){}
+  if(id!==run)return;
+  const play=()=>{buzz();if(!sound||buf)return;try{const a=ctx();(tunes[pick]||tunes["ডিফল্ট"]).forEach((f,i)=>{if(!f)return;const o=a.createOscillator(),v=a.createGain(),t=a.currentTime+i*.18;o.frequency.value=f;v.gain.setValueAtTime(.3,t);v.gain.exponentialRampToValueAtTime(.001,t+.17);o.connect(v).connect(a.destination);o.start(t);o.stop(t+.18)})}catch(e){}};
+  if(buf){node=ctx().createBufferSource();node.buffer=buf;node.loop=true;node.connect(ac.destination);node.start()}
+  play();timer=setInterval(play,2000);
+}
+const ui=el("div"),sel=el("select","act"),file=el("input"),test=el("button","act","▶️ রিংটোন শুনুন");
+[...Object.keys(tunes),"custom"].forEach(k=>{const o=el("option","",k==="custom"?"নিজের ফাইল":k);o.value=k;sel.append(o)});
+sel.value=get("tone")||"ডিফল্ট";file.type="file";file.accept="audio/*";file.hidden=true;test.type="button";
+sel.onchange=()=>{stop();if(sel.value==="custom"&&!get("tonefile")){sel.value=get("tone")||"ডিফল্ট";file.click()}else put("tone",sel.value)};
+const own=el("button","act","🎵 ফোন থেকে রিংটোন বাছুন");own.type="button";own.onclick=()=>file.click();
+file.onchange=()=>{const f=file.files[0];file.value="";if(!f)return;if(f.size>1048576)return alert("১ MB-এর ছোট অডিও ফাইল দিন।");
+  const r=new FileReader();r.onload=()=>{try{localStorage.setItem("wc-tonefile",r.result);put("tone","custom");sel.value="custom"}catch(e){alert("ফোনে জায়গা নেই, ছোট ফাইল দিন।")}};r.readAsDataURL(f)};
+let t2;test.onclick=()=>{start();clearTimeout(t2);t2=setTimeout(stop,4000)};
+ui.append(el("h3","","রিংটোন"),sel,own,test,file);
+document.querySelector("#settings .note").before(ui);
+return{start,stop};
+})();
+</script>
+<style>.gc{display:inline-block;width:1em;height:1em;border-radius:50%;vertical-align:-2px;background:radial-gradient(circle at 35% 30%,#fff3b0,#f5b301 55%,#b7791f);border:1px solid #92600a}
+.gift{display:block;text-align:center;font-size:64px;animation:pop .6s cubic-bezier(.3,1.8,.5,1)}.gifts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.gifts button{font-size:14px;color:inherit}.gifts b{display:block;font-size:34px}#giftbtn{font-size:22px}</style>
+<script>
+// গোল্ড কয়েন ও সুপার ইমোজি
+(()=>{
+const PAY_NUMBER=""; // আপনার বিকাশ/নগদ নম্বর এখানে বসান
+const list=[["🌹",5],["❤️",10],["🎂",20],["🔥",30],["⭐",50],["🎉",70],["🏆",100],["🚗",150],["💎",200],["🚀",300],["👑",500]];
+const bn=n=>Number(n||0).toLocaleString("bn-BD"),coin=()=>el("i","gc");
+let coins=0,points=0,cache={};
+const bal=el("div"),buy=el("button","act","কয়েন কিনুন");buy.type="button";
+const paintBal=()=>bal.replaceChildren(coin(),` কয়েন: ${bn(coins)}  |  পয়েন্ট: ${bn(points)} `,buy);
+document.querySelector("#settings .note").before(bal);paintBal();
+const wait=setInterval(()=>{if(!fb||!me)return;clearInterval(wait);
+  let tried=0;
+  fb.ref("wallet/"+me).on("value",v=>{coins=v.val()?.coins||0;points=v.val()?.points||0;paintBal();
+    const n=v.val()?.add; // Console থেকে দেওয়া নতুন কয়েন
+    if(n>0&&n!==tried){tried=n;fb.ref("wallet/"+me).update({coins:firebase.database.ServerValue.increment(n),add:null}).then(()=>tried=0,()=>{})}
+  },()=>{})},1000);
+function sheet(head){
+  const m=el("div","prof"),c=el("div","card"),x=el("button","","বন্ধ করুন");x.onclick=()=>m.remove();
+  c.append(el("h3","",head),x);m.append(c);document.body.append(m);return{m,c,x};
+}
+buy.onclick=()=>{
+  const{c,x}=sheet("গোল্ড কয়েন কিনুন");
+  x.before(el("p","","৫ কয়েন = ৪ টাকা। "+(PAY_NUMBER?`${PAY_NUMBER} নম্বরে টাকা পাঠিয়ে ট্রানজ্যাকশন আইডি দিন। যাচাইয়ের পর কয়েন যোগ হবে।`:"পেমেন্ট নম্বর এখনো বসানো হয়নি।")));
+  if(!PAY_NUMBER)return;
+  const sel=el("select","act"),trx=el("input"),ok=el("button","act","অনুরোধ পাঠান");trx.placeholder="ট্রানজ্যাকশন আইডি";
+  [5,50,100,500,1000].forEach(n=>{const o=el("option","",`${bn(n)} কয়েন — ${bn(n*4/5)} টাকা`);o.value=n;sel.append(o)});
+  ok.onclick=async()=>{const t=trx.value.trim();if(t.length<6)return alert("সঠিক ট্রানজ্যাকশন আইডি দিন।");
+    try{await fb.ref("buy/"+me).push({coins:+sel.value,trx:t,at:firebase.database.ServerValue.TIMESTAMP});ok.disabled=true;ok.textContent="অনুরোধ পাঠানো হয়েছে"}catch(e){fail(e)}};
+  x.before(sel,trx,ok);
+};
+async function send(k,i){
+  const [emoji,price]=list[i];
+  if(coins<price)return alert("যথেষ্ট কয়েন নেই। সেটিংস থেকে কয়েন কিনুন।");
+  if(!confirm(`${emoji} পাঠাতে ${bn(price)} কয়েন কাটবে। পাঠাবেন?`))return;
+  const id=fb.ref("gifts").push().key,inc=firebase.database.ServerValue.increment;
+  try{
+    await fb.ref().update({[`gifts/${id}`]:{from:me,to:k,e:i,coins:price,at:firebase.database.ServerValue.TIMESTAMP},
+      [`wallet/${me}/coins`]:inc(-price),[`wallet/${me}/last`]:id,[`wallet/${k}/points`]:inc(price),[`wallet/${k}/got`]:id});
+    await fb.ref(dmPath(k)).push({from:me,at:Date.now()+skew,text:`🎁 সুপার ইমোজি ${emoji}`,gift:id});
+  }catch(e){fail(e)}
+}
+const g=el("button","","🎁");g.id="giftbtn";g.type="button";g.setAttribute("aria-label","সুপার ইমোজি");
+$("call").before(g);
+g.onclick=()=>{
+  const k=open,{m,c,x}=sheet("সুপার ইমোজি"),grid=el("div","gifts");
+  list.forEach(([e,p],i)=>{const b=el("button");b.type="button";b.append(el("b","",e),coin(),` ${bn(p)}`);b.onclick=()=>{m.remove();send(k,i)};grid.append(b)});
+  x.before(el("p","",`আপনার কয়েন: ${bn(coins)}`),grid);
+};
+const oldRoom=room;
+room=()=>{
+  oldRoom();if(!open)return;
+  g.hidden=open==="world"||isG(open);
+  const msgs=msgsOf(open),els=$("msgs").querySelectorAll(".m"),seen={};
+  msgs.forEach((m,n)=>{
+    const d=els[n],id=m.gift;if(!d||!id||seen[id])return;seen[id]=1;
+    const show=v=>{const item=list[v?.e];if(item&&v.from===m.from&&!d.querySelector(".gift")){const s=el("span","gift",item[0]),t=el("span");t.append(coin(),` ${bn(item[1])}`);d.prepend(s,t)}};
+    if(cache[id])show(cache[id]);else fb.ref("gifts/"+id).once("value").then(v=>{cache[id]=v.val();show(cache[id])}).catch(()=>{});
+  });
 };
 })();
 </script>
