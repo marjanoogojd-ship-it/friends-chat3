@@ -301,7 +301,7 @@ async function verifiedUser(){
 }
 let call=null,skew=0,joining=false,wantVideo=false;
 // TURN সার্ভারের তথ্য এখানে বসান, যেমন: [{urls:"turn:HOST:3478",username:"USER",credential:"PASS"}]
-const TURN=[];
+const TURN=[{"urls":"stun:stun.relay.metered.ca:80"},{"urls":"turn:global.relay.metered.ca:80","username":"89c4c8f8712ab473729f7fd9","credential":"1gy1m6m9Ix15AKOo"},{"urls":"turn:global.relay.metered.ca:80?transport=tcp","username":"89c4c8f8712ab473729f7fd9","credential":"1gy1m6m9Ix15AKOo"},{"urls":"turn:global.relay.metered.ca:443","username":"89c4c8f8712ab473729f7fd9","credential":"1gy1m6m9Ix15AKOo"},{"urls":"turns:global.relay.metered.ca:443?transport=tcp","username":"89c4c8f8712ab473729f7fd9","credential":"1gy1m6m9Ix15AKOo"}];
 async function join(k){
   if(call||joining)return false;
   joining=true;
@@ -310,14 +310,17 @@ async function join(k){
   catch(x){alert("মাইক চালু হয়নি ("+x.name+")। ফাইল বা APK থেকে নয়, ওয়েব লিঙ্ক থেকে Chrome-এ খুলে মাইকের অনুমতি দিন।");return false}
   finally{joining=false}
   const path=isG(k)?"calls/group/"+k.slice(2):"calls/dm/"+[me,k].sort().join("/");
-  const c=call={stream,pcs:{},chs:{},peers:fb.ref(path+"/peers"),inbox:fb.ref(path+"/sig/"+me)};
+  const c=call={stream,pcs:{},chs:{},auds:{},peers:fb.ref(path+"/peers"),inbox:fb.ref(path+"/sig/"+me)};
   const video=(id,st,mute)=>{let v=document.getElementById("v-"+id);if(!v){v=el("video");v.id="v-"+id;v.autoplay=v.playsInline=true;v.muted=!!mute;$("vids").append(v)}v.srcObject=st};
   const peer=id=>{
     const pc=c.pcs[id]=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},...TURN]});
     stream.getAudioTracks().forEach(t=>pc.addTrack(t,stream));
     const rs=new MediaStream(),ch=c.chs[id]=pc.createDataChannel("cam",{negotiated:true,id:0});
     ch.onopen=()=>ch.send(stream.getVideoTracks().length?"1":"0");ch.onmessage=e=>rs.camOn=e.data==="1";
-    pc.ontrack=e=>{rs.addTrack(e.track);video(id,rs)};
+    pc.ontrack=e=>{
+      if(e.track.kind==="audio"){c.auds[id]?.pause();const a=c.auds[id]=new Audio();a.srcObject=new MediaStream([e.track]);a.play().catch(()=>document.addEventListener("click",()=>a.play(),{once:true}))}
+      else rs.addTrack(e.track);
+      video(id,rs,true)};
     pc.onconnectionstatechange=()=>{if(pc.connectionState==="failed"&&call===c&&!c.warned){c.warned=true;alert("কল সংযোগ হয়নি। অন্য নেটওয়ার্ক বা Wi-Fi দিয়ে চেষ্টা করুন।")}};
     return pc;
   };
@@ -346,7 +349,7 @@ async function join(k){
     if(call!==c){mine.remove();return false}
     for(const id of others){if(call!==c)return false;const pc=peer(id);pc.addTransceiver(stream.getVideoTracks()[0]||"video",{direction:"sendrecv"});await signal(id,pc)}
     if(call!==c)return false;
-    c.peers.on("value",v=>{const now=v.val()||{};Object.keys(c.pcs).filter(id=>!now[id]).forEach(id=>{c.pcs[id].close();delete c.pcs[id];document.getElementById("v-"+id)?.remove();if(!isG(k))c.ended=true});if(c.ended&&call===c)leave()});
+    c.peers.on("value",v=>{const now=v.val()||{};Object.keys(c.pcs).filter(id=>!now[id]).forEach(id=>{c.pcs[id].close();delete c.pcs[id];c.auds[id]?.pause();delete c.auds[id];document.getElementById("v-"+id)?.remove();if(!isG(k))c.ended=true});if(c.ended&&call===c)leave()});
     setTimeout(()=>{if(call===c&&!Object.keys(c.pcs).length){leave();alert("কেউ কল ধরেনি।")}},50000);
     return true;
   }catch(x){leave();fail(x);return false}
@@ -354,7 +357,7 @@ async function join(k){
 function leave(){
   if(!call)return;
   call.inbox.off();call.peers.off();call.peers.child(me).remove();
-  Object.values(call.pcs).forEach(p=>p.close());call.stream.getTracks().forEach(t=>t.stop());
+  Object.values(call.pcs).forEach(p=>p.close());Object.values(call.auds).forEach(a=>a.pause());call.stream.getTracks().forEach(t=>t.stop());
   call=null;$("callui").hidden=true;$("vids").replaceChildren();$("mic").textContent="মাইক চালু";$("cam").textContent="ক্যামেরা চালু";
 }
 $("end").onclick=leave;
