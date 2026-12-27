@@ -1453,12 +1453,22 @@ setInterval(()=>{
     const r=watching[id]=fb.ref("stories/"+id);
     r.on("value",s=>{
       stories[id]=s.val()||{};
-      if(id===me)Object.entries(stories[id]).forEach(([sid,v])=>{if(Date.now()+skew-v.at>=DAY)fb.ref("stories/"+me+"/"+sid).remove().catch(()=>{})});
+      sweep();
       paintStories();
     },()=>{delete watching[id];delete stories[id]});
   });
   Object.keys(watching).filter(id=>!want.includes(id)).forEach(id=>{watching[id].off();delete watching[id];delete stories[id]});
 },2000);
+// ২৪ ঘণ্টা পেরোলে মুছে ফেলা (নিজের আর বন্ধুদের)
+const gone=new Set();
+function sweep(){
+  for(const id in stories)for(const [sid,v] of Object.entries(stories[id])){
+    const p="stories/"+id+"/"+sid;
+    if(Date.now()+skew-v.at<DAY+60000||gone.has(p))continue;
+    gone.add(p);fb.ref(p).remove().catch(()=>setTimeout(()=>gone.delete(p),600000));
+  }
+}
+setInterval(()=>{if(started)sweep()},60000);
 const oldHome=home;home=()=>{oldHome();paintStories()};
 
 // ---------- About ----------
