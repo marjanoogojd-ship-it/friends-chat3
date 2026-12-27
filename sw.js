@@ -7,13 +7,28 @@ self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.al
 const APP="./";
 self.addEventListener("notificationclick",e=>{
   e.notification.close();
+  if(e.action==="reject")return;
   e.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(list=>{
     const open=list.find(c=>c.url.startsWith(new URL(APP,self.location).href));
     const k=e.notification.data?.k;
-    if(open){if(k)open.postMessage({open:k});return open.focus()}
-    return clients.openWindow(APP);
+    const answer=e.action==="answer";
+    if(open){if(k)open.postMessage({open:k});if(answer)open.postMessage({answer:true});return open.focus()}
+    return clients.openWindow(answer?APP+"?answer=1":APP);
   }));
 });
+
+// Ring for about 40 seconds with Answer / Decline buttons
+async function ring(d){
+  const reg=self.registration;
+  for(let i=0;i<8;i++){
+    if(i&&!(await reg.getNotifications({tag:d.t})).length)return;
+    await reg.showNotification(d.t,{body:/video|ভিডিও/i.test(d.b)?"📹 Incoming video call":"📞 Incoming audio call",icon:ICON,tag:d.t,renotify:true,requireInteraction:true,vibrate:[800,300,800,300,800,300,800],
+      actions:[{action:"answer",title:"✅ Answer"},{action:"reject",title:"❌ Decline"}]});
+    await new Promise(r=>setTimeout(r,5000));
+  }
+  (await reg.getNotifications({tag:d.t})).forEach(n=>n.close());
+  await reg.showNotification(d.t,{body:"Missed call",icon:ICON,tag:d.t});
+}
 
 self.addEventListener("push",e=>{
   if(!e.data)return;
@@ -21,7 +36,8 @@ self.addEventListener("push",e=>{
   e.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(list=>{
     if(list.some(c=>c.visibilityState==="visible"))return;
     self.navigator.setAppBadge?.().catch(()=>{});
-    return self.registration.getNotifications({tag:d.t}).then(old=>self.registration.showNotification(d.t,{body:d.b,icon:ICON,tag:d.t,renotify:d.call||!old.length,requireInteraction:d.call,vibrate:d.call?[500,300,500,300,500]:[200]}));
+    if(d.call)return ring(d);
+    return self.registration.getNotifications({tag:d.t}).then(old=>self.registration.showNotification(d.t,{body:d.b,icon:ICON,tag:d.t,renotify:!old.length,vibrate:[200]}));
   }));
 });
 
