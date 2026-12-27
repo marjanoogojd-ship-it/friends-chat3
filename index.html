@@ -343,7 +343,7 @@ async function join(k){
     const pc=c.pcs[id]=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},...TURN]});
     stream.getAudioTracks().forEach(t=>pc.addTrack(t,stream));
     const rs=new MediaStream(),ch=c.chs[id]=pc.createDataChannel("cam",{negotiated:true,id:0});
-    ch.onopen=()=>ch.send(stream.getVideoTracks().length?"1":"0");ch.onmessage=e=>rs.camOn=e.data==="1";
+    ch.onopen=()=>ch.send(stream.getVideoTracks().length?"1":"0");ch.onmessage=e=>{if(e.data[0]==="f")rs.fx=Number(e.data.slice(1))||0;else rs.camOn=e.data==="1"};
     pc.ontrack=e=>{
       if(e.track.kind==="audio"){c.auds[id]?.pause();const a=c.auds[id]=new Audio();a.srcObject=new MediaStream([e.track]);a.play().catch(()=>document.addEventListener("click",()=>a.play(),{once:true}))}
       else rs.addTrack(e.track);
@@ -761,7 +761,7 @@ head.parentElement.onclick=e=>{
 (()=>{
 const root=document.documentElement,isDark=()=>root.dataset.theme?root.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
 const b=el("button","act");b.id="theme";b.type="button";
-const label=()=>b.textContent=isDark()?"☀️ Light mode":"🌙 Dark mode";
+const label=()=>b.textContent=isDark()?"☼ Light mode":"☾ Dark mode";
 if(get("theme"))root.dataset.theme=get("theme");
 label();$("edit").after(b);
 b.onclick=()=>{root.dataset.theme=isDark()?"light":"dark";put("theme",root.dataset.theme);label()};
@@ -798,27 +798,27 @@ const pick=(text,key,list,after)=>{const l=el("label","",text),x=el("select");li
 const btn=(t,f)=>{const b=el("button","",t);b.type="button";b.onclick=f;box.append(b)};
 const look=()=>{document.documentElement.style.setProperty("--msize",(get("size")||16)+"px");window.applyWall?.()};
 const onoff=[["on","on"],["off","Close"]];
-btn("👤 My account",()=>$("myname").parentElement.click());
-pick("🔤 Message text size","size",[["16","Default"],["14","Small"],["19","Large"],["22","Extra large"]],look);
-pick("🎨 Chat wallpaper","wallc",[["","Stadium (default)"],["plain","Default"],["#14a38b","Green"],["#3b82f6","Blue"],["#ec4899","Pink"],["#f59e0b","Yellow"],["img:wall-city.jpg","City"],["img:wall-hills.jpg","Hills"]],look);
-pick("🔔 Call ringtone","snd",onoff);
-pick("📳 Vibration","vib",onoff);
-btn("💬 Turn on notifications",async()=>{if(!window.Notification)return alert("This browser has no notifications.");alert(await Notification.requestPermission()==="granted"?"Notifications are on.":"Allow it in browser site settings.")});
+btn("☺\uFE0E My account",()=>$("myname").parentElement.click());
+pick("Ⓐ Message text size","size",[["16","Default"],["14","Small"],["19","Large"],["22","Extra large"]],look);
+pick("▨ Chat wallpaper","wallc",[["","Stadium (default)"],["plain","Default"],["#14a38b","Green"],["#3b82f6","Blue"],["#ec4899","Pink"],["#f59e0b","Yellow"],["img:wall-city.jpg","City"],["img:wall-hills.jpg","Hills"]],look);
+pick("♪ Call ringtone","snd",onoff);
+pick("≋ Vibration","vib",onoff);
+btn("◉ Turn on notifications",async()=>{if(!window.Notification)return alert("This browser has no notifications.");alert(await Notification.requestPermission()==="granted"?"Notifications are on.":"Allow it in browser site settings.")});
 let cam,mic;
-btn("🎥 Choose camera and mic",async()=>{
+btn("◎ Choose camera and mic",async()=>{
   try{(await md.getUserMedia({audio:true,video:true})).getTracks().forEach(t=>t.stop())}catch(e){return alert("Allow camera and mic, and close other apps using the camera.")}
   const all=await md.enumerateDevices(),of=k=>[["","Default"],...all.filter(d=>d.kind===k).map((d,i)=>[d.deviceId,d.label||"Device "+(i+1)])];
   cam?.parentElement.remove();mic?.parentElement.remove();
   cam=pick("Camera","camid",of("videoinput"));mic=pick("Mic","micid",of("audioinput"));
 });
-btn("📨 Invite a friend",async()=>{const url=location.href.split("#")[0];try{if(navigator.share)await navigator.share({title:"Friends Chat",url});else{await navigator.clipboard.writeText(url);alert("Link copied.")}}catch(e){}});
-btn("ℹ️ Help",()=>{
+btn("✉\uFE0E Invite a friend",async()=>{const url=location.href.split("#")[0];try{if(navigator.share)await navigator.share({title:"Friends Chat",url});else{await navigator.clipboard.writeText(url);alert("Link copied.")}}catch(e){}});
+btn("ⓘ Help",()=>{
   const m=el("div","prof"),c=el("div","card"),mail="popinsikder122@gmail.com",link=el("a","",mail),x=el("button","","✕");
   link.href="mailto:"+mail+"?subject=Friends%20Chat";link.style.color="var(--pri2)";link.style.overflowWrap="anywhere";x.onclick=()=>m.remove();
   c.append(el("h3","","Help"),el("p","","To add friends, search by name on the chat screen. To block, search or pin, open a chat and tap ⋮ at the top."),el("small","","Email us for problems:"),link,x);
   m.append(c);document.body.append(m);
 });
-btn("🚪 Log out",async()=>{if(!confirm("Log out?"))return;leave();await fb.ref("push/"+me+"/"+get("dev")).remove().catch(()=>{});for(const g of Object.keys(watched))await fb.ref(`gpush/${g}/${me}/${get("dev")}`).remove().catch(()=>{});await firebase.auth().signOut();["name","photo","phone","answered","dur","read","star","pin"].forEach(k=>{try{localStorage.removeItem("wc-"+k)}catch(e){}});location.reload()});
+btn("⇥ Log out",async()=>{if(!confirm("Log out?"))return;leave();await fb.ref("push/"+me+"/"+get("dev")).remove().catch(()=>{});for(const g of Object.keys(watched))await fb.ref(`gpush/${g}/${me}/${get("dev")}`).remove().catch(()=>{});await firebase.auth().signOut();["name","photo","phone","answered","dur","read","star","pin"].forEach(k=>{try{localStorage.removeItem("wc-"+k)}catch(e){}});location.reload()});
 const old=settings;settings=()=>{old();box.hidden=!!manage;const t=$("theme");if(t)t.hidden=!!manage};
 look();
 })();
@@ -1064,11 +1064,11 @@ async function start(){
   if(buf){node=ctx().createBufferSource();node.buffer=buf;node.loop=true;node.connect(ac.destination);node.start()}
   play();timer=setInterval(play,2000);
 }
-const ui=el("div"),sel=el("select","act"),file=el("input"),test=el("button","act","▶️ Play ringtone");
+const ui=el("div"),sel=el("select","act"),file=el("input"),test=el("button","act","▷ Play ringtone");
 [...Object.keys(tunes),"custom"].forEach(k=>{const o=el("option","",k==="custom"?"My own file":k);o.value=k;sel.append(o)});
 sel.value=get("tone")||"Default";file.type="file";file.accept="audio/*";file.hidden=true;test.type="button";
 sel.onchange=()=>{stop();if(sel.value==="custom"&&!get("tonefile")){sel.value=get("tone")||"Default";file.click()}else put("tone",sel.value)};
-const own=el("button","act","🎵 Choose ringtone from phone");own.type="button";own.onclick=()=>file.click();
+const own=el("button","act","♫ Choose ringtone from phone");own.type="button";own.onclick=()=>file.click();
 file.onchange=()=>{const f=file.files[0];file.value="";if(!f)return;if(f.size>1048576)return alert("1 MB or smaller audio files only.");
   const r=new FileReader();r.onload=()=>{try{localStorage.setItem("wc-tonefile",r.result);put("tone","custom");sel.value="custom"}catch(e){alert("Phone storage is full, pick a smaller file.")}};r.readAsDataURL(f)};
 let t2;test.onclick=()=>{start();clearTimeout(t2);t2=setTimeout(stop,4000)};
@@ -1210,7 +1210,7 @@ if(old)btn.onclick=e=>{
 // অ্যাডমিন যাচাই ও অ্যাকাউন্ট ডিলিট
 (()=>{
 const t=setInterval(()=>{if(!started||!me)return;clearInterval(t);fb.ref("admins/"+me).on("value",v=>window.isAdmin=v.val()===true,()=>{})},1000);
-const b=el("button","act","🗑 Delete account");b.type="button";$("opts")?.append(b);
+const b=el("button","act","✘ Delete account");b.type="button";$("opts")?.append(b);
 b.onclick=async()=>{
   if(!confirm("Your account and coins will be deleted forever. Continue?"))return;
   const pw=prompt("Enter your password to confirm");if(!pw)return;
@@ -1221,7 +1221,7 @@ b.onclick=async()=>{
   for(const f of Object.keys(friends)){await del(`friends/${f}/${me}`);await del(`friends/${me}/${f}`)}
   for(const g of Object.keys(watched)){await del(`gpush/${g}/${me}`);await del(gm("g:"+g)?.owner===me?"groups/"+g:`groups/${g}/members/${me}`)}
   if(name)await del("usernames/"+name);
-  for(const p of ["nameOf/","push/","sent/","blocked/","people/"])await del(p+me);
+  for(const p of ["stories/","about/","nameOf/","push/","sent/","blocked/","people/"])await del(p+me);
   try{await u.delete();localStorage.clear();location.reload()}catch(e){fail(e)}
 };
 })();
@@ -1286,6 +1286,212 @@ sel.onchange=()=>{const l=sel.value?code(sel.value):"en";try{localStorage.setIte
 document.querySelector("#settings .note").before(h,sel);
 ["msgs","myname"].forEach(i=>document.getElementById(i)?.classList.add("notranslate"));
 if(saved&&code(saved)!=="en"){cookie("/en/"+code(saved));window.gtInit=()=>new google.translate.TranslateElement({pageLanguage:"en",autoDisplay:false},"gt");const x=document.createElement("script");x.src="https://translate.google.com/translate_a/element.js?cb=gtInit";document.body.append(x)}
+})();
+</script>
+<style>
+#stories{display:flex;gap:14px;overflow-x:auto;flex:none;padding:4px 14px 10px}
+#stories button{flex:none;width:64px;padding:0;text-align:center;font-size:12px}
+#stories .av{margin:0 auto 4px;border-radius:50%;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--pri2)}
+#stories .av img{border-radius:50%}
+#stories .none .av{box-shadow:none}
+.prof.story{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;background:#000;color:#fff}
+.story img{max-width:100%;max-height:65vh;border-radius:14px}
+.story p{margin:0;font-size:22px;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere}
+.story .sbar{display:flex;gap:10px}.story button{color:#fff;background:#fff3;border-radius:12px;padding:8px 16px}
+.poll{display:flex;flex-direction:column;gap:6px;min-width:220px;white-space:normal}
+.poll button{position:relative;overflow:hidden;display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--pri2);border-radius:12px;text-align:left}
+.poll button i{position:absolute;inset:0 auto 0 0;background:#14a38b44;transition:width .3s}
+.poll button span{position:relative;font-style:normal}.poll button.mine{border-width:3px}
+.poll small{text-align:left!important}
+.loc{display:block;padding:12px;border-radius:12px;background:#14a38b22;text-decoration:none;font-weight:600}
+.about{display:block;font-size:14px;overflow-wrap:anywhere}
+#callui #ctl #fx{font-size:24px}
+</style>
+<script>
+// লোকেশন, ভোট, স্টোরি, About, কল ফিল্টার
+(()=>{
+const sheet=(head,items)=>{
+  const box=el("div","sheet"),card=el("div","card");card.append(el("b","",head));
+  items.forEach(([t,f])=>{const b=el("button","",t);b.type="button";b.onclick=()=>{box.remove();f()};card.append(b)});
+  box.onclick=e=>{if(e.target===box)box.remove()};box.append(card);document.body.append(box);
+};
+
+// ---------- লোকেশন ----------
+function shareLocation(){
+  const k=open;
+  if(!navigator.geolocation)return alert("Location is not supported on this phone.");
+  if(!confirm(k==="world"?"Everyone in World Chat will see where you are. Send?":"Send your current location to "+title(k)+"?"))return;
+  navigator.geolocation.getCurrentPosition(p=>{
+    if(open!==k)return alert("You switched chats, so it was not sent.");
+    const at=p.coords.latitude.toFixed(6)+","+p.coords.longitude.toFixed(6);
+    send({text:"📍 My location\nhttps://maps.google.com/?q="+at}).catch(fail);
+  },()=>alert("Could not get location. Turn on GPS and allow location."),{enableHighAccuracy:true,timeout:20000});
+}
+
+// ---------- ভোট ----------
+function makePoll(){
+  const k=open,box=el("div","prof"),card=el("div","card"),q=el("input");
+  q.placeholder="Question (e.g. Who is the best?)";q.maxLength=150;
+  const opts=[1,2,3,4].map(n=>{const i=el("input");i.placeholder="Option "+n+(n>2?" (optional)":"");i.maxLength=40;return i});
+  const ok=el("button","ps","Create poll"),x=el("button","","✕");
+  x.onclick=()=>box.remove();
+  ok.onclick=()=>{
+    const head=q.value.trim(),list=opts.map(i=>i.value.trim()).filter(Boolean);
+    if(!head||list.length<2)return alert("Write a question and at least 2 options.");
+    if(open!==k)return;
+    box.remove();send({text:"📊 Poll: "+head+"\n"+list.map(o=>"▫️ "+o).join("\n")}).catch(fail);
+  };
+  card.append(el("h3","","New poll"),q,...opts,ok,x);box.append(card);document.body.append(box);
+}
+const parsePoll=t=>{
+  const l=String(t||"").split("\n");
+  if(!l[0].startsWith("📊 Poll: ")||l.length<3||l.length>5||!l.slice(1).every(x=>x.startsWith("▫️ ")))return null;
+  return {q:l[0].slice("📊 Poll: ".length),o:l.slice(1).map(x=>x.slice("▫️ ".length))};
+};
+const metaPath=k=>k==="world"?"meta/world":isG(k)?"meta/group/"+k.slice(2):"meta/"+dmPath(k);
+let votes={},voteKey=null,voteRef=null;
+function watchVotes(){
+  if(open===voteKey)return;
+  voteRef?.off();voteRef=null;votes={};voteKey=open;
+  if(!open)return;
+  voteRef=fb.ref(metaPath(open)+"/vote");
+  voteRef.on("value",s=>{votes=s.val()||{};room()},()=>{});
+}
+function pollBox(k,m,p){
+  const box=el("div","poll"),all=votes[m.id]||{};
+  const list=Object.values(all).filter(v=>p.o[v]!==undefined),total=list.length;
+  box.append(el("b","","📊 "+p.q));
+  p.o.forEach((name,i)=>{
+    const n=list.filter(v=>v===i).length,pc=total?Math.round(n*100/total):0;
+    const b=el("button",all[me]===i?"mine":""),bar=el("i");b.type="button";bar.style.width=pc+"%";
+    b.append(bar,el("span","",(all[me]===i?"✓ ":"")+name),el("span","",pc+"%"));
+    b.onclick=e=>{e.stopPropagation();fb.ref(metaPath(k)+"/vote/"+m.id+"/"+me).set(all[me]===i?null:i).catch(fail)};
+    box.append(b);
+  });
+  box.append(el("small","",total+(total===1?" vote":" votes")));
+  return box;
+}
+const oldRoom=room;
+room=()=>{
+  if(open)watchVotes();
+  oldRoom();if(!open)return;
+  const k=open,list=(chats[k]||[]).filter(m=>!blocked[m.from]),lines=$("msgs").querySelectorAll(".m");
+  list.forEach((m,n)=>{
+    const d=lines[n];if(!d)return;
+    const p=parsePoll(m.text),at=/^📍 My location\nhttps:\/\/maps\.google\.com\/\?q=(-?[\d.]+,-?[\d.]+)$/.exec(m.text||"");
+    if(!p&&!at)return;
+    [...d.childNodes].forEach(c=>{if(c.nodeType===3||c.tagName==="A")c.remove()});
+    let block;
+    if(p)block=pollBox(k,m,p);
+    else{block=el("a","loc","📍 Location — open in Google Maps");block.href="https://maps.google.com/?q="+at[1];block.target="_blank";block.rel="noopener"}
+    d.insertBefore(block,d.querySelector(":scope>small"));
+  });
+  if(stick)bottom();
+};
+
+// ক্লিপ বাটনে মেনু
+const clip=document.querySelector("#sf .clip");
+clip.addEventListener("click",e=>{
+  if(e.target===$("photo"))return;
+  e.preventDefault();
+  const items=[["🖼 Photo or file",()=>$("photo").click()],["📍 Location",shareLocation]];
+  if(open==="world"||isG(open))items.push(["📊 Poll",makePoll]);
+  sheet("Share",items);
+});
+
+// ---------- স্টোরি ----------
+const DAY=86400000,stories={},watching={};
+const bar=el("div");bar.id="stories";$("chats").before(bar);
+const live=id=>Object.entries(stories[id]||{}).map(([sid,s])=>({...s,sid})).filter(s=>Date.now()+skew-s.at<DAY).sort((a,b)=>a.at-b.at);
+function paintStories(){
+  bar.hidden=!started||tab!=="c"||!!$("find").value.trim();
+  if(bar.hidden)return;
+  const item=(id,label,go)=>{const b=el("button",live(id).length?"":"none");b.type="button";b.append(av(id),el("div","",label));b.onclick=go;return b};
+  const mine=item(me,"＋ My story",()=>{
+    const items=[["📷 Photo story",()=>pick.click()],["✍️ Text story",textStory]];
+    if(live(me).length)items.unshift(["👁 View my story",()=>view(me)]);
+    sheet("My story",items);
+  });
+  bar.replaceChildren(mine,...Object.keys(friends).filter(id=>!blocked[id]&&live(id).length).map(id=>item(id,title(id),()=>view(id))));
+}
+const post=data=>fb.ref("stories/"+me+"/"+newId()).set({at:Date.now()+skew,...data}).catch(fail);
+function textStory(){const t=(prompt("Write your story")||"").trim().slice(0,200);if(t)post({text:t})}
+const pick=el("input");pick.type="file";pick.accept="image/*";pick.hidden=true;document.body.append(pick);
+pick.onchange=async()=>{
+  const f=pick.files[0];pick.value="";if(!f)return;
+  try{
+    let img=await shrink(f,720);if(img.length>=400000)img=await shrink(f,480);
+    if(img.length>=400000)return alert("This photo is too large.");
+    post({img,text:(prompt("Caption (optional)")||"").trim().slice(0,200)});
+  }catch(e){alert("Could not open the photo.")}
+};
+function view(id){
+  const list=live(id);if(!list.length)return;
+  let n=0,timer;
+  const box=el("div","prof story");document.body.append(box);
+  const close=()=>{clearTimeout(timer);box.remove()};
+  const show=()=>{
+    clearTimeout(timer);
+    if(n>=list.length)return close();
+    const s=list[n],btns=el("div","sbar");
+    const btn=(t,f)=>{const b=el("button","",t);b.type="button";b.onclick=e=>{e.stopPropagation();f()};btns.append(b)};
+    if(id===me)btn("🗑 Delete",()=>{clearTimeout(timer);if(confirm("Delete this story?"))fb.ref("stories/"+me+"/"+s.sid).remove().catch(fail);close()});
+    btn("✕ Close",close);
+    box.replaceChildren(el("small","",(id===me?"My story":title(id))+" · "+time(s.at)+" · "+(n+1)+"/"+list.length));
+    if(safe(s.img)){const i=el("img");i.src=s.img;i.alt="Story";box.append(i)}
+    if(s.text)box.append(el("p","",s.text));
+    box.append(btns);
+    timer=setTimeout(()=>{if(!box.isConnected)return;n++;show()},6000);
+  };
+  box.onclick=()=>{n++;show()};
+  show();
+}
+setInterval(()=>{
+  if(!started||!fb)return;
+  const want=[me,...Object.keys(friends).filter(id=>!blocked[id])];
+  want.filter(id=>!watching[id]).forEach(id=>{
+    const r=watching[id]=fb.ref("stories/"+id);
+    r.on("value",s=>{
+      stories[id]=s.val()||{};
+      if(id===me)Object.entries(stories[id]).forEach(([sid,v])=>{if(Date.now()+skew-v.at>=DAY)fb.ref("stories/"+me+"/"+sid).remove().catch(()=>{})});
+      paintStories();
+    },()=>{delete watching[id];delete stories[id]});
+  });
+  Object.keys(watching).filter(id=>!want.includes(id)).forEach(id=>{watching[id].off();delete watching[id];delete stories[id]});
+},2000);
+const oldHome=home;home=()=>{oldHome();paintStories()};
+
+// ---------- About ----------
+const oldSub=window.subLine;
+window.subLine=(parent,id)=>{
+  oldSub(parent,id);
+  const text=el("span","about");parent.append(text);
+  let now="";
+  fb.ref("about/"+id).once("value").then(v=>{now=v.val()||"";text.textContent=now}).catch(()=>{});
+  if(id!==me)return;
+  const b=el("button","subbtn","✎ About");b.type="button";
+  b.onclick=e=>{
+    e.stopPropagation();
+    const t=prompt("About you (max 100 letters)",now);if(t===null)return;
+    const v=t.trim().slice(0,100);
+    fb.ref("about/"+me).set(v||null).then(()=>{now=v;text.textContent=v},fail);
+  };
+  parent.append(b);
+};
+
+// ---------- কল ফিল্টার ----------
+const FX=[["Normal",""],["B&W","grayscale(1)"],["Warm","sepia(.4) saturate(1.4)"],["Cool","hue-rotate(20deg) saturate(1.2)"],["Bright","brightness(1.25) contrast(1.05)"],["Vivid","saturate(1.8)"],["Soft","blur(1px) brightness(1.1)"]];
+let fx=0,last=null;
+const fb_=el("button","","✨");fb_.id="fx";fb_.type="button";fb_.setAttribute("aria-label","Camera filter");$("flip").before(fb_);
+fb_.onclick=()=>{fx=(fx+1)%FX.length;$("cstat").title=FX[fx][0];paintFx()};
+function paintFx(){
+  if(!call){fx=0;last=null;return}
+  if(last!==call){last=call;fx=0}
+  fb_.hidden=!call.stream.getVideoTracks().length;
+  Object.values(call.chs).forEach(h=>{if(h.readyState==="open"&&h.fx!==fx&&(fx||h.fx)){h.send("f"+fx);h.fx=fx}});
+  [...$("vids").children].forEach(v=>v.style.filter=FX[v.id==="v-"+me?fx:(v.srcObject?.fx||0)]?.[1]||"");
+}
+setInterval(paintFx,400);
 })();
 </script>
 </body>
