@@ -1,5 +1,5 @@
 {
- "background_color": "#090909",
+ "background_color": "#0f766e",
  "dir": "ltr",
  "display": "standalone",
  "name": "Friends Chat",
@@ -29,5 +29,10 @@
   }
  ],
  "id": "./",
- "description": "Friends Chat \u0985\u09cd\u09af\u09be\u09aa\u09c7 \u09ac\u09a8\u09cd\u09a7\u09c1\u09a6\u09c7\u09b0 \u09b8\u09be\u09a5\u09c7 \u099a\u09cd\u09af\u09be\u099f, \u0997\u09cd\u09b0\u09c1\u09aa, \u0985\u09a1\u09bf\u0993 \u0993 \u09ad\u09bf\u09a1\u09bf\u0993 \u0995\u09b2 \u0995\u09b0\u09c1\u09a8 \u098f\u09ac\u0982 \u09b8\u09c1\u09aa\u09be\u09b0 \u0987\u09ae\u09cb\u099c\u09bf \u09aa\u09be\u09a0\u09be\u09a8\u0964\nChat with friends, create groups, make audio and video calls, and send super emojis."
+ "description": "Friends Chat অ্যাপে বন্ধুদের সাথে চ্যাট, গ্রুপ, অডিও ও ভিডিও কল করুন এবং সুপার ইমোজি পাঠান।\nChat with friends, create groups, make audio and video calls, and send super emojis.",
+ "lang": "bn",
+ "categories": [
+  "social",
+  "communication"
+ ]
 }
